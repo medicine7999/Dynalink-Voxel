@@ -4,7 +4,7 @@
 
 DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠密只是它的一种状态。不再有 Volume / VDB 之分，也不再需要 Convert VDB 来回转换。两边原本缺的功能（VDB 上的 FFT、任意卷积、切片；稠密体积上的 level set）在这里补齐。
 
-状态：规格草案，还没有实现。
+状态：主机侧参考实现已完成（`include/dlvoxel/`，单头文件，无依赖），验收 V1–V8 通过。GPU 版本和 DLK 还没做。
 
 ## 文档
 
@@ -12,6 +12,16 @@ DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠�
 |---|---|
 | [docs/volume.md](docs/volume.md) | 统一体积规格：数据结构、读取语义、稀疏与稠密、操作、Houdini 节点覆盖清单、验收测试、实现顺序 |
 | [docs/kernel-language.md](docs/kernel-language.md) | DLK 内核语言：缩进语法、读旧写新、只写当前元素，翻译到 LuisaCompute AST |
+
+## 构建和测试
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+`include/dlvoxel/volume.hpp` 是块表、页表、读取语义和采样；`ops.hpp` 是 diffuse、advect、divergence 参考算子。测试 `tests/test_volume.cpp` 对应 `docs/volume.md` 第 10 节的 V1–V8，全部用自制数据。
 
 ## 核心设计
 
@@ -31,6 +41,14 @@ DynaLink（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）�
 [Apache-2.0](LICENSE)
 
 ## Update log
+
+### 2026-12-08 — 主机侧参考实现（规格 §12 第 1 步，外加 V1–V8）
+
+- 做了什么：`Volume`（8³ 块表、空闲槽位、扁平页表和哈希页表、包围盒、四种边界行为、`at = faces` 面属性、三线性采样）；Activate、Dilate、Prune、Auto Prune；参考算子 diffuse、advect、divergence；V1–V8 验收测试。
+- 怎么用：把 `include/` 加进包含路径，`#include "dlvoxel/ops.hpp"`。写入未激活的块会自动激活它。
+- 实现选择：多分量属性在块内按体素交错存放（AoS）；Int 属性也存成 float（背景值四舍五入）；`at = faces` 时包围盒高侧多带一层，块范围随之多一层；kernel 只遍历包围盒内的体素。
+- 已知限制：只有仿射变换，视锥变换未做；没有 GPU、DLK、`.vdb` 导入导出；只有 float 存储；性能不是目标，`read()` 每次都查页表。
+- 借鉴的外部工程：无。
 
 ### 2026-12-08 — 规格草案
 
