@@ -1,8 +1,8 @@
-# Univox
+# DynaLink Voxel
 
 **One volume format that does everything Houdini's dense Volume and OpenVDB do.**
 
-Univox（unified voxel）只保留一种体积格式：分块存储的稀疏结构，稠密只是它的一种状态。不再有 Volume / VDB 之分，也不再需要 Convert VDB 来回转换。两边原本缺的功能（VDB 上的 FFT、任意卷积、切片；稠密体积上的 level set）在这里补齐。
+DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠密只是它的一种状态。不再有 Volume / VDB 之分，也不再需要 Convert VDB 来回转换。两边原本缺的功能（VDB 上的 FFT、任意卷积、切片；稠密体积上的 level set）在这里补齐。
 
 状态：规格草案，还没有实现。
 
@@ -27,6 +27,10 @@ Univox（unified voxel）只保留一种体积格式：分块存储的稀疏结�
 [DynaLink](https://github.com/medicine7999/Dynalink)（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）。规格中的 GPU 实现要点和气体求解器迁移都以它为背景。
 
 ## Update log
+
+### 2026-12-08 — 改名 DynaLink Voxel
+
+项目由 Univox 改名为 DynaLink Voxel，仓库改为 `dynalink-voxel`。规格内容不变。
 
 ### 2026-12-08 — 规格草案
 
