@@ -36,10 +36,6 @@ DynaLink（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）�
 
 加入 Apache-2.0 许可证。第 9 节改为通用的"从固定稠密盒迁移"，去掉对私有仓库文件的引用。
 
-### 2026-12-08 — 改名 DynaLink Voxel
-
-项目由 Univox 改名为 DynaLink Voxel，仓库改为 `dynalink-voxel`。规格内容不变。
-
 ### 2026-12-08 — 规格草案
 
 从 DynaLink 的体积与内核语言规格独立出来，改成不依赖 DynaLink 内部文件的版本。尚无代码。
