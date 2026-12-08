@@ -87,8 +87,6 @@ public:
     int addAttribute(AttrDesc d) {
         if (d.at == At::Faces && d.type != AttrType::Float3)
             throw std::invalid_argument("faces attribute must be Float3");
-        if (!blockCoord_.empty() && liveCount_ > 0)
-            throw std::logic_error("add attributes before activating blocks");
         Attr a;
         a.desc = std::move(d);
         a.ncomp = componentCount(a.desc.type);
@@ -96,7 +94,11 @@ public:
         attrs_.push_back(std::move(a));
         growAttrs();
         if (faces && !anyFaces_) { anyFaces_ = true; if (hasBounds_) rebuildPageTable(); }
-        return int(attrs_.size()) - 1;
+        // 已激活的块里，新属性取背景值
+        const int idx = int(attrs_.size()) - 1;
+        for (size_t slot = 0; slot < blockCoord_.size(); ++slot)
+            if (live_[slot]) fillSlotWithBackground(int(slot), idx);
+        return idx;
     }
     int attrIndex(const std::string& name) const {
         for (size_t i = 0; i < attrs_.size(); ++i) if (attrs_[i].desc.name == name) return int(i);
@@ -301,10 +303,13 @@ private:
     void growAttrs() {
         for (Attr& a : attrs_) a.f.resize(blockCoord_.size() * size_t(kBlockVoxels) * a.ncomp);
     }
-    void fillSlotWithBackground(int s) {
-        for (Attr& a : attrs_)
+    void fillSlotWithBackground(int s, int only = -1) {
+        for (size_t i = 0; i < attrs_.size(); ++i) {
+            if (only >= 0 && int(i) != only) continue;
+            Attr& a = attrs_[i];
             for (int v = 0; v < kBlockVoxels; ++v)
                 for (int c = 0; c < a.ncomp; ++c) a.f[(size_t(s) * kBlockVoxels + v) * a.ncomp + c] = bg(a, c);
+        }
     }
     bool blockIsBackground(int s, float tol) const {
         for (const Attr& a : attrs_)

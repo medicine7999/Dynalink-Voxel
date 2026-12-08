@@ -42,6 +42,11 @@ DynaLink（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）�
 
 ## Update log
 
+### 2026-12-08 — 允许在块激活之后再加属性
+
+- `addAttribute` 不再要求先于激活调用；已激活的块里新属性取背景值。求解之后追加导出场（散度、梯度）时需要。验收 V9。
+- 借鉴的外部工程：无。
+
 ### 2026-12-08 — 主机侧参考实现（规格 §12 第 1 步，外加 V1–V8）
 
 - 做了什么：`Volume`（8³ 块表、空闲槽位、扁平页表和哈希页表、包围盒、四种边界行为、`at = faces` 面属性、三线性采样）；Activate、Dilate、Prune、Auto Prune；参考算子 diffuse、advect、divergence；V1–V8 验收测试。

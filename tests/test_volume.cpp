@@ -146,6 +146,18 @@ int main() {
         CHECK_NEAR(v.read(a, {0, 3, 3}), 0.0, 1e-6);                                      // 入流侧 = 背景值
     });
 
+    run("V9 后加属性：块激活之后再加属性，已有块里取背景值，原属性不变", [] {
+        Volume v; const int a = v.addAttribute(scalar("d"));
+        v.write(a, {1, 2, 3}, 4.0f); v.write(a, {20, 0, 0}, 5.0f);
+        const int b = v.addAttribute(scalar("extra", Border::Constant, 7.0f));
+        CHECK_NEAR(v.read(a, {1, 2, 3}), 4.0, 0);
+        CHECK_NEAR(v.read(b, {1, 2, 3}), 7.0, 0);     // 已激活块里
+        CHECK_NEAR(v.read(b, {100, 0, 0}), 7.0, 0);   // 未激活块：背景值
+        v.write(b, {1, 2, 3}, 1.5f);
+        CHECK_NEAR(v.read(b, {1, 2, 3}), 1.5, 0);
+        CHECK_NEAR(v.read(a, {1, 2, 3}), 4.0, 0);
+    });
+
     std::printf("\n%d 组测试，%d 处失败\n", g_run, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
