@@ -24,9 +24,17 @@ DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠�
 
 ## 第一个使用者
 
-[DynaLink](https://github.com/medicine7999/Dynalink)（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）。规格中的 GPU 实现要点和气体求解器迁移都以它为背景。
+DynaLink（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）。规格中的 GPU 实现要点以它为背景。
+
+## License
+
+[Apache-2.0](LICENSE)
 
 ## Update log
+
+### 2026-12-08 — 开源
+
+加入 Apache-2.0 许可证。第 9 节改为通用的"从固定稠密盒迁移"，去掉对私有仓库文件的引用。
 
 ### 2026-12-08 — 改名 DynaLink Voxel
 
@@ -34,4 +42,4 @@ DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠�
 
 ### 2026-12-08 — 规格草案
 
-从 DynaLink 仓库的 `docs/volume.md` 和 `docs/dlk-kernel-language.md` 独立出来，改成不依赖 DynaLink 内部文件的版本。尚无代码。
+从 DynaLink 的体积与内核语言规格独立出来，改成不依赖 DynaLink 内部文件的版本。尚无代码。

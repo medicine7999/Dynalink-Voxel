@@ -142,15 +142,15 @@ kernel（DLK，见 `docs/kernel-language.md`）只遍历活跃块里的体素。
 - **导入 / 导出 OpenVDB 文件（.vdb）**：一个 VDB grid 对应一个属性，多个 grid 合进一个 Volume 时活跃区取并集。Houdini 的稠密 Volume 在 Houdini 里先转成 VDB 再导出。引入 OpenVDB 库时，在 NOTICE 和 README 里登记版本和许可。
 - **视口显示**：现有的气体体渲染器读的是稠密数组。过渡期先在包围盒内展开成稠密数组给它，之后再改成直接读块。
 
-## 9. DynaLink 现有气体求解器的迁移
+## 9. 从固定稠密盒迁移
 
-DynaLink 仓库 `docs/gpu-gas.md` 中的 GasSolver 用的是固定的稠密开放盒：标量在体素中心，`u, v, w` 是三套独立的 MAC 面网格，压力投影用 FFT。迁移方式：
+常见的稠密气体求解器用固定的开放盒：标量在体素中心，`u, v, w` 是三套独立的 MAC 面网格，压力投影用 FFT。迁移到 Volume 的方式：
 
 - 标量 → `at = center` 的属性，速度 → `at = faces` 的一个属性；
 - 包围盒 = 原来的求解域，Auto Prune 关，即稠密状态；
 - FFT 投影走第 5 节的"临时展开"路径。
 
-迁移后，DynaLink 现有的 `tests/test_gas_solver.py` 必须原样通过。迁移不放进第一版，第一版只交付 Volume 本身和下面的测试。
+迁移后，原求解器的测试应原样通过。迁移不放进第一版，第一版只交付 Volume 本身和下面的测试。
 
 ## 10. 验收测试
 
