@@ -11,6 +11,7 @@ DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠�
 | 文档 | 内容 |
 |---|---|
 | [docs/volume.md](docs/volume.md) | 统一体积规格：数据结构、读取语义、稀疏与稠密、操作、Houdini 节点覆盖清单、验收测试、实现顺序 |
+| [docs/data-structure.md](docs/data-structure.md) | Data structure and operators, an English overview |
 | [docs/kernel-language.md](docs/kernel-language.md) | DLK 内核语言：缩进语法、读旧写新、只写当前元素，翻译到 LuisaCompute AST |
 
 ## 核心设计
@@ -31,6 +32,10 @@ DynaLink（节点式几何 / 动力学编辑器，GPU 计算用 LuisaCompute）�
 [Apache-2.0](LICENSE)
 
 ## Update log
+
+### 2026-12-10 — English overview of the data structure
+
+Added [docs/data-structure.md](docs/data-structure.md): block layout, page table, attributes, read rules, comparison with OpenVDB and the operator set. It restates the spec; no design change and no code.
 
 ### 2026-12-10 — 同步第一个使用者摸出来的几条设计结论
 
