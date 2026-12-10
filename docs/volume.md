@@ -126,16 +126,37 @@ kernel（DLK，见 `docs/kernel-language.md`）只遍历活跃块里的体素。
 | 显示 | Volume Visualization | VDB Visualize Tree | 视口体渲染、块结构显示 |
 | 多分辨率 | — | VDB LOD | 未决（第 13 节自适应分辨率） |
 | 点数据 | — | VDB Points 一组 | 不纳入：点就是点几何，用 mesh 的 point 属性加邻域查询 |
-| 二维高度场 | Heightfield 一组 | — | 未决：DynaLink 的 Terrain 目前独立 |
+| 二维 volume | Heightfield 一组 | — | 地形高度图就是二维 volume，但不强求跟三维 volume 共享实现 |
 
 第一版只实现 Create、Activate、Dilate、Prune、Set Bounds、DLK kernel 和 Resample，其余按本表陆续补齐。每补一个操作，在第 10 节加一条可用自制数据复现的验收用例。
 
 ## 7. GPU 实现要点
 
+**实现方式**：所有操作建议用同一套 GPU DSL 写，同一份代码跑 CUDA 后端和 CPU 后端，不维护单独的 CUDA C++ 或 CPU 版本。存储布局保持本文第 3 节的一层 8³ 块加页表，不采用 NanoVDB 的多层树。DLK 降级时直接调用同一套底层函数（遍历、读取、邻居、采样），前端语言和内置操作因此共用一份代码。
+
+**可以从动态 NanoVDB 借用的算法**（Sifakis 等，*Dynamic GPU Sparse Grids and Voxel-sequential Processing in NanoVDB*，ACM TOG / SIGGRAPH Asia 2026；代码在 OpenVDB 仓库 `nanovdb/`，Apache-2.0）。只借算法，按本文第 3 节的块结构重写；真正移植代码时在实现仓库自己的 README「借鉴」表和 NOTICE 里登记具体文件和提交号：
+
+| NanoVDB 里的 | 用在这里 |
+|---|---|
+| `tools/cuda/TopologyBuilder.cuh` 改拓扑的公共流程（标记、前缀和、建新拓扑，改的时候新旧两份拓扑同时在内存里） | Activate、Dilate、Prune、Clip 和 Combine 的活跃区部分共用的一套流程 |
+| `tools/cuda/DilateGrid.cuh` | Dilate，以及 kernel 运行前按读取半径扩张 |
+| `tools/cuda/PruneGrid.cuh`（按掩码回收） | Prune、Clip、Combine 的交集和差集 |
+| `tools/cuda/MergeGrids.cuh`（活跃区并集） | Merge、Combine 的并集 |
+| `tools/cuda/RefineGrid.cuh`、`CoarsenGrid.cuh` | Resample 的 2 倍细分、粗化，以后的多分辨率 |
+| `tools/cuda/MeshToGrid.cuh`、`PointsToGrid.cuh` 和 `util/cuda/Rasterization.cuh` | Rasterize Mesh、Rasterize Points 的活跃区部分 |
+| `tools/VoxelBlockManager.h` / `tools/cuda/VoxelBlockManager.cuh`（按体素顺序访问，活跃体素序号到块和块内偏移的反查，3×3×3 模板） | `over voxel v` 的遍历和 `neighbors6` |
+| `math/Stencils.h`（Grad、WENO、Curvature 模板） | Gradient、Curvature 和 LevelSet 一组 |
+| `tools/GridStats.h` | Reduce |
+
+NanoVDB 只给改拓扑这一层，不处理值。布尔（SDF 并、交、差）、Clip 的值、Filter、Convolve、FFT、Poisson、Advect、LevelSet、Resample 的值、提取网格、Slice 都要自己写 kernel。
+
+NanoVDB 的改拓扑代码用 cub / thrust 做前缀和、压缩和排序。换一套 GPU DSL 时如果没有现成的，要先实现这三样并行原语，CUDA 和 CPU 后端都要测。
+
 - 遍历：一维调度，线程数 = 活跃块数 × 512。线程号除以 512 得槽位，查块表得块坐标，加上块内偏移得到 `ijk`。
-- 邻居读取：块内的邻居直接算地址；跨块时查页表。
-- 采样：8 次读取各自查页表。第一版不做缓存优化。
-- 激活、回收在 GPU 上做：先标记，再对标记做前缀和，得到新槽位，最后更新页表和块表。哈希表在第一版只在主机侧重建，GPU 只读。
+- 邻居读取：块内的邻居直接算地址；跨块时查页表。**同块快速路径**：当调用方（比如 diffuse、advect、divergence 这类 kernel）已经知道自己体素的槽位和所在块时，把这两样连同待查坐标一起传给读取函数；命中时（邻居落在同一块里）直接用传入的槽位，完全不碰页表或哈希表的查找，不命中（跨块、越界）才落到原来的查找路径。对外的任意点查询接口拿不到这种提示，总是走慢路径。
+  动机：以自动向量化为主的 CPU 后端（比如 LLVM 的循环向量化）面对块内固定偏移、无分支的访存本该能向量化，但哈希页表的探测通常是不定次数循环，向量化器处理不了；扁平页表的查找虽是一次数组读，仍是逐线程不同地址的间接寻址。块内邻居是多数情形（diffuse 的 6 邻居里，体素不贴块边时全部命中；divergence 读本体素自身的三个面分量必然命中），绕开查找能让这部分退化成纯局部偏移运算，对 GPU 后端也省一次间接寻址。
+- 采样：8 次读取各自查页表，同样套用上面的块内快速路径。第一版不做缓存优化。
+- 激活、回收在 GPU 上做：先标记，再对标记做前缀和，得到新槽位，最后更新页表和块表。哈希表第一版可以先在主机侧重建，GPU 只读；要不要搬到 GPU kernel 上取决于改拓扑在整体预算里占多大比例（实测取决于具体用例：如果每帧只读回一次结果，主机往返通常可以接受；如果每个子步都要维护拓扑，往返开销就必须先测过)。
 
 ## 8. 与外部数据的关系
 
@@ -188,8 +209,9 @@ V3 中 `sdf` 用例的值 `i` 只用于检验公式，并非真实的有向距�
 ## 13. 未决问题
 
 - 块大小：8³ 是否合适，还是 4³ / 16³。
+- 自动向量化的 CPU 后端在原子操作和大 kernel 上是否可靠，性能是否够用（第 7 节的同块快速路径只是缓解，不是答案）。
 - 是否需要体素级活跃标记，例如只想遍历某个形状内部的体素。
 - 自适应分辨率：同一个 Volume 里不同区域用不同体素大小。
-- 二维布局（8² 块）是否用来承载 Terrain 的高度场。DynaLink 的 Terrain 目前保持独立。
+- 二维布局（8² 块）是否用来承载地形这类二维 volume（高度图）；是否值得和三维 volume 共享实现。
 - 块图集和外边的具体格式，以及它与视口渲染器如何共用。
 - 第 6.1 节的清单需在 Houdini 里核对一遍，补上遗漏的节点。
