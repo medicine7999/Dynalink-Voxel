@@ -4,7 +4,19 @@
 
 DynaLink Voxel 只保留一种体积格式：分块存储的稀疏结构，稠密只是它的一种状态。不再有 Volume / VDB 之分，也不再需要 Convert VDB 来回转换。两边原本缺的功能（VDB 上的 FFT、任意卷积、切片；稠密体积上的 level set）在这里补齐。
 
-状态：规格草案，还没有实现。
+仓库包含 LuisaCompute C++ 实现。入口是 [BlockVolume](include/dynalink/volume_topology.h)，包含稀疏块存储、扁平与哈希页表、激活与回收、体素采样及算子。规格文档描述设计范围，已实现的接口以头文件为准。
+
+## 构建与使用
+
+需要 C++20、CMake 3.24+ 和启用 DSL 的 LuisaCompute。独立构建时，将 `LuisaCompute_DIR` 指向已安装的 LuisaCompute 包中包含 `LuisaComputeConfig.cmake` 的目录。
+
+```sh
+cmake -S . -B build -DLuisaCompute_DIR=/path/to/luisa/cmake
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+已有 `luisa::compute` 目标的项目可以通过 `add_subdirectory` 引入该库，链接 `DynaLink::Voxel`，并包含 `<dynalink/volume_topology.h>`。设备和流由调用方创建。要运行后端测试，配置时设置 `DYNALINK_VOXEL_TEST_RUNTIME` 为 LuisaCompute 运行时目录，并设置 `DYNALINK_VOXEL_TEST_BACKENDS`（例如 `fallback;cuda`）。运行测试时需要让系统能找到 LuisaCompute 的动态库。
 
 ## 文档
 
